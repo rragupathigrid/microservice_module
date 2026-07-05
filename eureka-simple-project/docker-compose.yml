@@ -1,0 +1,89 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: demo-postgres
+    environment:
+      POSTGRES_DB: service_discovery_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    ports:
+      - "5435:5432"
+    networks:
+      - service-discovery-network
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  discovery-server:
+    build: ./discovery-server
+    container_name: demo-eureka-server
+    ports:
+      - "8761:8761"
+    networks:
+      - service-discovery-network
+
+  candidate-service-1:
+    build: ./candidate-service
+    container_name: demo-candidate-service-1
+    environment:
+      SERVER_PORT: 8082
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: candidate-service-1
+      INSTANCE_NAME: candidate-service-1
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/service_discovery_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    ports:
+      - "8188:8082"
+    depends_on:
+      - postgres
+      - discovery-server
+    networks:
+      - service-discovery-network
+
+  candidate-service-2:
+    build: ./candidate-service
+    container_name: demo-candidate-service-2
+    environment:
+      SERVER_PORT: 8082
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: candidate-service-2
+      INSTANCE_NAME: candidate-service-2
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/service_discovery_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    ports:
+      - "8187:8082"
+    depends_on:
+      - postgres
+      - discovery-server
+    networks:
+      - service-discovery-network
+
+  application-service:
+    build: ./application-service
+    container_name: demo-application-service
+    environment:
+      SERVER_PORT: 8083
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: application-service
+      INSTANCE_NAME: application-service
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/service_discovery_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    ports:
+      - "8189:8083"
+    depends_on:
+      - postgres
+      - discovery-server
+      - candidate-service-1
+      - candidate-service-2
+    networks:
+      - service-discovery-network
+
+networks:
+  service-discovery-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
