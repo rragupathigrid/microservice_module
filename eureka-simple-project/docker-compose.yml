@@ -6,7 +6,6 @@ services:
       POSTGRES_DB: service_discovery_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
     ports:
       - "5435:5432"
     networks:
@@ -33,6 +32,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/service_discovery_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
     ports:
       - "8188:8082"
     depends_on:
@@ -52,6 +52,7 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/service_discovery_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
     ports:
       - "8187:8082"
     depends_on:
@@ -71,6 +72,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/service_discovery_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      LOAD_BALANCER_ALGORITHM: ${LOAD_BALANCER_ALGORITHM:-round-robin}
     ports:
       - "8189:8083"
     depends_on:
