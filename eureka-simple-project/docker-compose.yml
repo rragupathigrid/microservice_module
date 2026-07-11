@@ -84,6 +84,23 @@ services:
     networks:
       - service-discovery-network
 
+  api-gateway:
+    build: ./api-gateway
+    container_name: demo-api-gateway
+    environment:
+      SERVER_PORT: 8070
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      EUREKA_INSTANCE_HOSTNAME: api-gateway
+    ports:
+      - "8070:8080"
+    depends_on:
+      - discovery-server
+      - candidate-service-1
+      - candidate-service-2
+      - application-service
+    networks:
+      - service-discovery-network
+
 networks:
   service-discovery-network:
     driver: bridge
