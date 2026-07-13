@@ -13,21 +13,11 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
-  discovery-server:
-    build: ./discovery-server
-    container_name: demo-eureka-server
-    ports:
-      - "8761:8761"
-    networks:
-      - service-discovery-network
-
   candidate-service-1:
     build: ./candidate-service
     container_name: demo-candidate-service-1
     environment:
       SERVER_PORT: 8082
-      EUREKA_URL: http://discovery-server:8761/eureka/
-      EUREKA_INSTANCE_HOSTNAME: candidate-service-1
       INSTANCE_NAME: candidate-service-1
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/service_discovery_db
       SPRING_DATASOURCE_USERNAME: postgres
@@ -37,7 +27,6 @@ services:
       - "8188:8082"
     depends_on:
       - postgres
-      - discovery-server
     networks:
       - service-discovery-network
 
@@ -46,8 +35,6 @@ services:
     container_name: demo-candidate-service-2
     environment:
       SERVER_PORT: 8082
-      EUREKA_URL: http://discovery-server:8761/eureka/
-      EUREKA_INSTANCE_HOSTNAME: candidate-service-2
       INSTANCE_NAME: candidate-service-2
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/service_discovery_db
       SPRING_DATASOURCE_USERNAME: postgres
@@ -57,7 +44,6 @@ services:
       - "8187:8082"
     depends_on:
       - postgres
-      - discovery-server
     networks:
       - service-discovery-network
 
@@ -66,8 +52,6 @@ services:
     container_name: demo-application-service
     environment:
       SERVER_PORT: 8083
-      EUREKA_URL: http://discovery-server:8761/eureka/
-      EUREKA_INSTANCE_HOSTNAME: application-service
       INSTANCE_NAME: application-service
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/service_discovery_db
       SPRING_DATASOURCE_USERNAME: postgres
@@ -78,26 +62,8 @@ services:
       - "8189:8083"
     depends_on:
       - postgres
-      - discovery-server
       - candidate-service-1
       - candidate-service-2
-    networks:
-      - service-discovery-network
-
-  api-gateway:
-    build: ./api-gateway
-    container_name: demo-api-gateway
-    environment:
-      SERVER_PORT: 8070
-      EUREKA_URL: http://discovery-server:8761/eureka/
-      EUREKA_INSTANCE_HOSTNAME: api-gateway
-    ports:
-      - "8070:8080"
-    depends_on:
-      - discovery-server
-      - candidate-service-1
-      - candidate-service-2
-      - application-service
     networks:
       - service-discovery-network
 
