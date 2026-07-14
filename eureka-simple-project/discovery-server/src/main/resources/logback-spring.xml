@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<configuration>
+
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <!-- Reads spring.application.name -->
+    <springProperty
+            scope="context"
+            name="applicationName"
+            source="spring.application.name"
+            defaultValue="unknown-service"/>
+
+    <!-- Reads app.instance-name -->
+    <springProperty
+            scope="context"
+            name="instanceName"
+            source="app.instance-name"
+            defaultValue="unknown-instance"/>
+
+    <!-- Reads app.environment -->
+    <springProperty
+            scope="context"
+            name="environment"
+            source="app.environment"
+            defaultValue="local"/>
+
+    <!-- Reads Logstash host and port -->
+    <springProperty
+            scope="context"
+            name="logstashDestination"
+            source="logging.logstash.destination"
+            defaultValue="localhost:5000"/>
+
+    <!-- Normal console logging -->
+    <appender
+            name="CONSOLE"
+            class="ch.qos.logback.core.ConsoleAppender">
+
+        <encoder>
+            <pattern>${CONSOLE_LOG_PATTERN}</pattern>
+            <charset>${CONSOLE_LOG_CHARSET}</charset>
+        </encoder>
+
+    </appender>
+
+    <!-- JSON logging to Logstash -->
+    <appender
+            name="LOGSTASH"
+            class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+
+        <destination>${logstashDestination}</destination>
+
+        <reconnectionDelay>1 second</reconnectionDelay>
+        <connectionTimeout>5 seconds</connectionTimeout>
+        <writeTimeout>1 minute</writeTimeout>
+        <keepAliveDuration>30 seconds</keepAliveDuration>
+
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+
+            <customFields>
+                {
+                "service_name":"${applicationName}",
+                "instance_name":"${instanceName}",
+                "environment":"${environment}"
+                }
+            </customFields>
+
+            <includeMdc>true</includeMdc>
+            <includeContext>true</includeContext>
+
+        </encoder>
+
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="LOGSTASH"/>
+    </root>
+
+</configuration>

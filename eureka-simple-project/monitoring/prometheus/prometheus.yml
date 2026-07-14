@@ -1,0 +1,49 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+
+  # Prometheus monitors itself
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - "prometheus:9090"
+
+  # Spring Boot services
+  - job_name: spring-boot-services
+
+    metrics_path: /actuator/prometheus
+    scrape_interval: 5s
+
+    static_configs:
+
+      - targets:
+          - "discovery-server:8761"
+        labels:
+          application: discovery-server
+          instance_name: discovery-server
+
+      - targets:
+          - "candidate-service-1:8082"
+        labels:
+          application: candidate-service
+          instance_name: candidate-service-1
+
+      - targets:
+          - "candidate-service-2:8082"
+        labels:
+          application: candidate-service
+          instance_name: candidate-service-2
+
+      - targets:
+          - "application-service:8083"
+        labels:
+          application: application-service
+          instance_name: application-service
+
+      - targets:
+          - "api-gateway:8070"
+        labels:
+          application: api-gateway
+          instance_name: api-gateway
