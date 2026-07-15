@@ -4,19 +4,23 @@ global:
 
 scrape_configs:
 
-  # Prometheus monitors itself
   - job_name: prometheus
     static_configs:
       - targets:
           - "prometheus:9090"
 
-  # Spring Boot services
   - job_name: spring-boot-services
 
     metrics_path: /actuator/prometheus
     scrape_interval: 5s
 
     static_configs:
+
+      - targets:
+          - "auth-service:9000"
+        labels:
+          application: auth-service
+          instance_name: auth-service
 
       - targets:
           - "discovery-server:8761"

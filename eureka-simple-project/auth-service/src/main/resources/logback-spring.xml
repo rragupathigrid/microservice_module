@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<configuration>
+
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <springProperty
+            scope="context"
+            name="applicationName"
+            source="spring.application.name"
+            defaultValue="unknown-service"/>
+
+    <springProperty
+            scope="context"
+            name="instanceName"
+            source="app.instance-name"
+            defaultValue="unknown-instance"/>
+
+    <springProperty
+            scope="context"
+            name="environment"
+            source="app.environment"
+            defaultValue="local"/>
+
+    <springProperty
+            scope="context"
+            name="logstashDestination"
+            source="logging.logstash.destination"
+            defaultValue="localhost:5000"/>
+
+    <appender
+            name="CONSOLE"
+            class="ch.qos.logback.core.ConsoleAppender">
+
+        <encoder>
+            <pattern>${CONSOLE_LOG_PATTERN}</pattern>
+            <charset>${CONSOLE_LOG_CHARSET}</charset>
+        </encoder>
+
+    </appender>
+
+    <appender
+            name="LOGSTASH"
+            class="net.logstash.logback.appender.LogstashTcpSocketAppender">
+
+        <destination>${logstashDestination}</destination>
+
+        <reconnectionDelay>1 second</reconnectionDelay>
+        <connectionTimeout>5 seconds</connectionTimeout>
+        <writeTimeout>1 minute</writeTimeout>
+        <keepAliveDuration>30 seconds</keepAliveDuration>
+
+        <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+
+            <customFields>
+                {
+                "service_name":"${applicationName}",
+                "instance_name":"${instanceName}",
+                "environment":"${environment}"
+                }
+            </customFields>
+
+            <includeMdc>true</includeMdc>
+            <includeContext>true</includeContext>
+
+        </encoder>
+
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="LOGSTASH"/>
+    </root>
+
+</configuration>

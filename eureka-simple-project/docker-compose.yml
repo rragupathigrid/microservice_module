@@ -1,17 +1,20 @@
 services:
+
   postgres:
     image: postgres:16
     container_name: demo-postgres
+
     environment:
       POSTGRES_DB: service_discovery_db
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+
     ports:
       - "5435:5432"
-    networks:
-      - service-discovery-network
+
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d service_discovery_db"]
       interval: 5s
@@ -19,19 +22,25 @@ services:
       retries: 12
       start_period: 5s
 
+    networks:
+      - service-discovery-network
+
+
   elasticsearch:
     image: docker.elastic.co/elasticsearch/elasticsearch:${ELASTIC_VERSION:-9.4.3}
     container_name: demo-elasticsearch
+
     environment:
       discovery.type: single-node
       xpack.security.enabled: "false"
       ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+
     ports:
       - "9200:9200"
-    networks:
-      - service-discovery-network
+
     volumes:
       - elasticsearch_data:/usr/share/elasticsearch/data
+
     healthcheck:
       test:
         [
@@ -43,41 +52,111 @@ services:
       retries: 12
       start_period: 30s
 
+    networks:
+      - service-discovery-network
+
+
   logstash:
     image: docker.elastic.co/logstash/logstash:${ELASTIC_VERSION:-9.4.3}
     container_name: demo-logstash
+
     environment:
       LS_JAVA_OPTS: "-Xms256m -Xmx256m"
       XPACK_MONITORING_ENABLED: "false"
+
     ports:
       - "5000:5000"
       - "9600:9600"
+
     volumes:
       - ./elk/logstash/pipeline:/usr/share/logstash/pipeline:ro
+
     depends_on:
       elasticsearch:
         condition: service_healthy
+
     networks:
       - service-discovery-network
+
 
   kibana:
     image: docker.elastic.co/kibana/kibana:${ELASTIC_VERSION:-9.4.3}
     container_name: demo-kibana
+
     environment:
       ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+
     ports:
       - "5601:5601"
+
     depends_on:
       elasticsearch:
         condition: service_healthy
+
     networks:
       - service-discovery-network
 
+
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: demo-zipkin
+
+    ports:
+      - "9411:9411"
+
+    networks:
+      - service-discovery-network
+
+
+  auth-service:
+    build:
+      context: ./auth-service
+
+    container_name: demo-auth-service
+
+    environment:
+      SERVER_PORT: 9000
+
+      INSTANCE_NAME: auth-service
+      APP_ENVIRONMENT: docker
+      LOGSTASH_DESTINATION: logstash:5000
+
+      AUTH_ISSUER: http://auth-service:9000
+
+      ADMIN_PASSWORD: admin123
+      USER_PASSWORD: user123
+
+      APPLICATION_SERVICE_CLIENT_SECRET: application-service-secret
+
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: "1.0"
+
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+      MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED: "true"
+
+    ports:
+      - "9000:9000"
+
+    depends_on:
+      logstash:
+        condition: service_started
+
+      zipkin:
+        condition: service_started
+
+    networks:
+      - service-discovery-network
+
+
   discovery-server:
-    build: ./discovery-server
+    build:
+      context: ./discovery-server
+
     container_name: demo-eureka-server
 
     environment:
+      SERVER_PORT: 8761
+
       INSTANCE_NAME: discovery-server
       APP_ENVIRONMENT: docker
       LOGSTASH_DESTINATION: logstash:5000
@@ -85,27 +164,41 @@ services:
       ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
       TRACING_SAMPLING_PROBABILITY: "1.0"
 
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+      MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED: "true"
+
     ports:
       - "8761:8761"
 
     depends_on:
-      - logstash
-      - zipkin
+      logstash:
+        condition: service_started
+
+      zipkin:
+        condition: service_started
 
     networks:
       - service-discovery-network
 
+
   candidate-service-1:
-    build: ./candidate-service
+    build:
+      context: ./candidate-service
+
     container_name: demo-candidate-service-1
 
     environment:
       SERVER_PORT: 8082
+
       EUREKA_URL: http://discovery-server:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: candidate-service-1
+
       INSTANCE_NAME: candidate-service-1
       APP_ENVIRONMENT: docker
       LOGSTASH_DESTINATION: logstash:5000
+
+      JWT_ISSUER: http://auth-service:9000
+      JWT_JWK_SET_URI: http://auth-service:9000/oauth2/jwks
 
       ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
       TRACING_SAMPLING_PROBABILITY: "1.0"
@@ -114,6 +207,9 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+      MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED: "true"
 
     ports:
       - "8188:8082"
@@ -122,6 +218,9 @@ services:
       postgres:
         condition: service_healthy
 
+      auth-service:
+        condition: service_started
+
       discovery-server:
         condition: service_started
 
@@ -134,17 +233,25 @@ services:
     networks:
       - service-discovery-network
 
+
   candidate-service-2:
-    build: ./candidate-service
+    build:
+      context: ./candidate-service
+
     container_name: demo-candidate-service-2
 
     environment:
       SERVER_PORT: 8082
+
       EUREKA_URL: http://discovery-server:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: candidate-service-2
+
       INSTANCE_NAME: candidate-service-2
       APP_ENVIRONMENT: docker
       LOGSTASH_DESTINATION: logstash:5000
+
+      JWT_ISSUER: http://auth-service:9000
+      JWT_JWK_SET_URI: http://auth-service:9000/oauth2/jwks
 
       ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
       TRACING_SAMPLING_PROBABILITY: "1.0"
@@ -154,12 +261,18 @@ services:
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
 
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+      MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED: "true"
+
     ports:
       - "8187:8082"
 
     depends_on:
       postgres:
         condition: service_healthy
+
+      auth-service:
+        condition: service_started
 
       discovery-server:
         condition: service_started
@@ -173,17 +286,30 @@ services:
     networks:
       - service-discovery-network
 
+
   application-service:
-    build: ./application-service
+    build:
+      context: ./application-service
+
     container_name: demo-application-service
 
     environment:
       SERVER_PORT: 8083
+
       EUREKA_URL: http://discovery-server:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: application-service
+
       INSTANCE_NAME: application-service
       APP_ENVIRONMENT: docker
       LOGSTASH_DESTINATION: logstash:5000
+
+      JWT_ISSUER: http://auth-service:9000
+      JWT_JWK_SET_URI: http://auth-service:9000/oauth2/jwks
+
+      SERVICE_TOKEN_URI: http://auth-service:9000/oauth2/token
+      SERVICE_TOKEN_CLIENT_ID: application-service
+      SERVICE_TOKEN_CLIENT_SECRET: application-service-secret
+      SERVICE_TOKEN_SCOPE: candidate.internal.read
 
       ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
       TRACING_SAMPLING_PROBABILITY: "1.0"
@@ -195,12 +321,18 @@ services:
 
       LOAD_BALANCER_ALGORITHM: ${LOAD_BALANCER_ALGORITHM:-round-robin}
 
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+      MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED: "true"
+
     ports:
       - "8189:8083"
 
     depends_on:
       postgres:
         condition: service_healthy
+
+      auth-service:
+        condition: service_started
 
       discovery-server:
         condition: service_started
@@ -220,25 +352,39 @@ services:
     networks:
       - service-discovery-network
 
+
   api-gateway:
-    build: ./api-gateway
+    build:
+      context: ./api-gateway
+
     container_name: demo-api-gateway
 
     environment:
       SERVER_PORT: 8070
+
       EUREKA_URL: http://discovery-server:8761/eureka/
       EUREKA_INSTANCE_HOSTNAME: api-gateway
+
       INSTANCE_NAME: api-gateway
       APP_ENVIRONMENT: docker
       LOGSTASH_DESTINATION: logstash:5000
 
+      JWT_ISSUER: http://auth-service:9000
+      JWT_JWK_SET_URI: http://auth-service:9000/oauth2/jwks
+
       ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
       TRACING_SAMPLING_PROBABILITY: "1.0"
+
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus,gateway
+      MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED: "true"
 
     ports:
       - "8070:8070"
 
     depends_on:
+      auth-service:
+        condition: service_started
+
       discovery-server:
         condition: service_started
 
@@ -259,6 +405,7 @@ services:
 
     networks:
       - service-discovery-network
+
 
   prometheus:
     image: prom/prometheus:v3.12.0
@@ -277,6 +424,9 @@ services:
       - prometheus_data:/prometheus
 
     depends_on:
+      auth-service:
+        condition: service_started
+
       discovery-server:
         condition: service_started
 
@@ -291,16 +441,6 @@ services:
 
       api-gateway:
         condition: service_started
-
-    networks:
-      - service-discovery-network
-
-  zipkin:
-    image: openzipkin/zipkin:latest
-    container_name: demo-zipkin
-
-    ports:
-      - "9411:9411"
 
     networks:
       - service-discovery-network
@@ -324,14 +464,17 @@ services:
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
 
     depends_on:
-      - prometheus
+      prometheus:
+        condition: service_started
 
     networks:
       - service-discovery-network
 
+
 networks:
   service-discovery-network:
     driver: bridge
+
 
 volumes:
   postgres_data:
