@@ -76,20 +76,29 @@ services:
   discovery-server:
     build: ./discovery-server
     container_name: demo-eureka-server
+
     environment:
       INSTANCE_NAME: discovery-server
       APP_ENVIRONMENT: docker
       LOGSTASH_DESTINATION: logstash:5000
+
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: "1.0"
+
     ports:
       - "8761:8761"
+
     depends_on:
       - logstash
+      - zipkin
+
     networks:
       - service-discovery-network
 
   candidate-service-1:
     build: ./candidate-service
     container_name: demo-candidate-service-1
+
     environment:
       SERVER_PORT: 8082
       EUREKA_URL: http://discovery-server:8761/eureka/
@@ -98,25 +107,37 @@ services:
       APP_ENVIRONMENT: docker
       LOGSTASH_DESTINATION: logstash:5000
 
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: "1.0"
+
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/service_discovery_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
     ports:
       - "8188:8082"
+
     depends_on:
       postgres:
         condition: service_healthy
+
       discovery-server:
         condition: service_started
+
       logstash:
         condition: service_started
+
+      zipkin:
+        condition: service_started
+
     networks:
       - service-discovery-network
 
   candidate-service-2:
     build: ./candidate-service
     container_name: demo-candidate-service-2
+
     environment:
       SERVER_PORT: 8082
       EUREKA_URL: http://discovery-server:8761/eureka/
@@ -125,25 +146,37 @@ services:
       APP_ENVIRONMENT: docker
       LOGSTASH_DESTINATION: logstash:5000
 
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: "1.0"
+
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/service_discovery_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+
     ports:
       - "8187:8082"
+
     depends_on:
       postgres:
         condition: service_healthy
+
       discovery-server:
         condition: service_started
+
       logstash:
         condition: service_started
+
+      zipkin:
+        condition: service_started
+
     networks:
       - service-discovery-network
 
   application-service:
     build: ./application-service
     container_name: demo-application-service
+
     environment:
       SERVER_PORT: 8083
       EUREKA_URL: http://discovery-server:8761/eureka/
@@ -152,31 +185,45 @@ services:
       APP_ENVIRONMENT: docker
       LOGSTASH_DESTINATION: logstash:5000
 
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: "1.0"
+
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/service_discovery_db
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: postgres
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
 
       LOAD_BALANCER_ALGORITHM: ${LOAD_BALANCER_ALGORITHM:-round-robin}
+
     ports:
       - "8189:8083"
+
     depends_on:
       postgres:
         condition: service_healthy
+
       discovery-server:
         condition: service_started
+
       candidate-service-1:
         condition: service_started
+
       candidate-service-2:
         condition: service_started
+
       logstash:
         condition: service_started
+
+      zipkin:
+        condition: service_started
+
     networks:
       - service-discovery-network
 
   api-gateway:
     build: ./api-gateway
     container_name: demo-api-gateway
+
     environment:
       SERVER_PORT: 8070
       EUREKA_URL: http://discovery-server:8761/eureka/
@@ -184,19 +231,32 @@ services:
       INSTANCE_NAME: api-gateway
       APP_ENVIRONMENT: docker
       LOGSTASH_DESTINATION: logstash:5000
+
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      TRACING_SAMPLING_PROBABILITY: "1.0"
+
     ports:
       - "8070:8070"
+
     depends_on:
       discovery-server:
         condition: service_started
+
       candidate-service-1:
         condition: service_started
+
       candidate-service-2:
         condition: service_started
+
       application-service:
         condition: service_started
+
       logstash:
         condition: service_started
+
+      zipkin:
+        condition: service_started
+
     networks:
       - service-discovery-network
 
@@ -231,6 +291,16 @@ services:
 
       api-gateway:
         condition: service_started
+
+    networks:
+      - service-discovery-network
+
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: demo-zipkin
+
+    ports:
+      - "9411:9411"
 
     networks:
       - service-discovery-network
