@@ -321,7 +321,7 @@ services:
 
       LOAD_BALANCER_ALGORITHM: ${LOAD_BALANCER_ALGORITHM:-round-robin}
 
-      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus,gateway,circuitbreakers,circuitbreakerevents
       MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED: "true"
 
     ports:
@@ -375,7 +375,7 @@ services:
       ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
       TRACING_SAMPLING_PROBABILITY: "1.0"
 
-      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus,gateway
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info,prometheus,gateway,circuitbreakers,circuitbreakerevents,metrics
       MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED: "true"
 
     ports:

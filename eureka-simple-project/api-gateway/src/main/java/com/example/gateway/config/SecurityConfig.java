@@ -27,37 +27,46 @@ public class SecurityConfig {
                                 .CsrfSpec::disable
                 )
 
-                .authorizeExchange(authorize ->
-                        authorize
+                .authorizeExchange(authorize -> authorize
 
-                                .pathMatchers(
-                                        "/actuator/health",
-                                        "/actuator/info",
-                                        "/actuator/prometheus",
-                                        "/gateway/health",
-                                        "/error"
-                                )
-                                .permitAll()
+                        .pathMatchers(
+                                "/actuator/health",
+                                "/actuator/info",
+                                "/actuator/prometheus",
+                                "/fallback/**",
+                                "/error"
+                        )
+                        .permitAll()
 
-                                // Public submissions
-                                .pathMatchers(
-                                        HttpMethod.POST,
-                                        "/api/v1/candidates",
-                                        "/api/v1/candidates/",
-                                        "/api/v1/applications",
-                                        "/api/v1/applications/"
-                                )
-                                .permitAll()
+                        .pathMatchers(
+                                "/actuator",
+                                "/actuator/",
+                                "/actuator/circuitbreakers",
+                                "/actuator/circuitbreakers/**",
+                                "/actuator/circuitbreakerevents",
+                                "/actuator/circuitbreakerevents/**",
+                                "/actuator/metrics",
+                                "/actuator/metrics/**"
+                        )
+                        .hasAuthority("ROLE_ADMIN")
 
-                                // All other Candidate/Application requests
-                                .pathMatchers(
-                                        "/api/v1/candidates/**",
-                                        "/api/v1/applications/**"
-                                )
-                                .hasRole("ADMIN")
+                        .pathMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/candidates",
+                                "/api/v1/candidates/",
+                                "/api/v1/applications",
+                                "/api/v1/applications/"
+                        )
+                        .permitAll()
 
-                                .anyExchange()
-                                .denyAll()
+                        .pathMatchers(
+                                "/api/v1/candidates/**",
+                                "/api/v1/applications/**"
+                        )
+                        .hasAuthority("ROLE_ADMIN")
+
+                        .anyExchange()
+                        .denyAll()
                 )
 
                 .oauth2ResourceServer(resourceServer ->

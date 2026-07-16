@@ -43,6 +43,21 @@ public class SecurityConfig {
                                 )
                                 .permitAll()
 
+                                .requestMatchers(
+                                        "/actuator/circuitbreakers",
+                                        "/actuator/circuitbreakers/**",
+                                        "/actuator/circuitbreakerevents",
+                                        "/actuator/circuitbreakerevents/**",
+                                        "/actuator/retries",
+                                        "/actuator/retries/**",
+                                        "/actuator/retryevents",
+                                        "/actuator/retryevents/**",
+                                        "/actuator/bulkheads",
+                                        "/actuator/bulkheads/**",
+                                        "/actuator/bulkheadevents",
+                                        "/actuator/bulkheadevents/**"
+                                ).hasRole("ADMIN")
+
                                 // Application submission is public
                                 .requestMatchers(
                                         HttpMethod.POST,
